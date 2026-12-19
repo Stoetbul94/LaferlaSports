@@ -183,12 +183,21 @@ Generated at ${new Date().toLocaleString('en-ZA')}`;
   }
 }
 
+function requireResendConfig() {
+  const missing = ['RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_TO'].filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    throw new Error(`Email is not configured. Missing: ${missing.join(', ')}`);
+  }
+}
+
 /**
- * Sends a contact form message to the site owner.
+ * Sends a contact form message via the Resend REST API.
+ * Quote requests still use SMTP (sendQuoteRequestEmail).
  */
 export async function sendContactEmail(contact: ContactMessagePayload) {
-  requireMailConfig();
-  const contactEmail = process.env.CONTACT_EMAIL || process.env.ORDER_EMAIL || 'info@laferlasports.com';
+  requireResendConfig();
+  const from = process.env.EMAIL_FROM as string;
+  const to = process.env.EMAIL_TO as string;
 
   const emailHtml = `
 <!DOCTYPE html>
@@ -225,18 +234,41 @@ ${contact.message}
 
 Generated at ${new Date().toLocaleString('en-ZA')}`;
 
+  const apiKey = process.env.RESEND_API_KEY as string;
+
   try {
-    const info = await transporter.sendMail({
-      from: `"Laferla Sports" <${process.env.SMTP_USER}>`,
-      to: contactEmail,
-      subject: `Contact: ${contact.subject} — ${contact.name}`,
-      text: emailText,
-      html: emailHtml,
-      replyTo: contact.email,
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: `Contact: ${contact.subject} — ${contact.name}`,
+        text: emailText,
+        html: emailHtml,
+        reply_to: contact.email,
+      }),
     });
-    return { success: true, messageId: info.messageId };
+
+    const payload = (await response.json().catch(() => null)) as
+      | { id?: string; message?: string; name?: string }
+      | null;
+
+    if (!response.ok || !payload?.id) {
+      const reason = payload?.message || payload?.name || `HTTP ${response.status}`;
+      console.error('Resend rejected the contact email:', reason);
+      throw new Error('Failed to send contact message');
+    }
+
+    return { success: true, messageId: payload.id };
   } catch (error) {
-    console.error('Error sending contact email:', error);
+    if (error instanceof Error && error.message === 'Failed to send contact message') {
+      throw error;
+    }
+    console.error('Error sending contact email:', error instanceof Error ? error.message : 'unknown');
     throw new Error('Failed to send contact message');
   }
 }
