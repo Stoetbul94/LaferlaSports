@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Logo from './Logo';
-import { CONTACT_EMAIL } from '@/lib/contact-info';
+import { CONTACT_EMAIL, WHATSAPP_DISPLAY, WHATSAPP_URL } from '@/lib/contact-info';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -102,6 +102,16 @@ export default function Footer() {
               <li>
                 <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-accent transition-colors">
                   {CONTACT_EMAIL}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-accent transition-colors"
+                >
+                  WhatsApp: {WHATSAPP_DISPLAY}
                 </a>
               </li>
             </ul>

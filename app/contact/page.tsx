@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import FormStatusMessage from '@/components/FormStatusMessage';
+import { WHATSAPP_DISPLAY, WHATSAPP_URL } from '@/lib/contact-info';
 
 const contactFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -76,6 +77,18 @@ export default function ContactPage() {
                     className="text-accent hover:text-accent-light transition-colors text-lg"
                   >
                     info@laferlasports.com
+                  </a>
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-lg mb-3 text-text-primary uppercase tracking-wide">WhatsApp</h3>
+                  <a
+                    href={WHATSAPP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:text-accent-light transition-colors text-lg"
+                  >
+                    {WHATSAPP_DISPLAY}
                   </a>
                 </div>
 

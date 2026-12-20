@@ -3,6 +3,7 @@ import './globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AssociationsTicker from '@/components/AssociationsTicker';
+import WhatsAppButton from '@/components/WhatsAppButton';
 import OrganizationJsonLd from '@/components/OrganizationJsonLd';
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from '@/lib/seo';
 
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AssociationsTicker />
           <Footer />
         </div>
+        <WhatsAppButton />
       </body>
     </html>
   );
