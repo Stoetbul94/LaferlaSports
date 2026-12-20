@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { EnquiryItem } from '@/types/product-data';
+import FormStatusMessage from '@/components/FormStatusMessage';
 
 const quoteRequestSchema = z.object({
   customerName: z.string().min(2, 'Name must be at least 2 characters'),
@@ -54,7 +55,7 @@ export default function OrderRequestForm({ items, onCancel, onSuccess }: OrderRe
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to submit quote request');
       }
 
@@ -95,9 +96,7 @@ export default function OrderRequestForm({ items, onCancel, onSuccess }: OrderRe
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         {error && (
-          <div className="bg-red-900/20 border border-red-500/50 text-red-400 px-6 py-4 rounded-lg">
-            {error}
-          </div>
+          <FormStatusMessage type="error">{error}</FormStatusMessage>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

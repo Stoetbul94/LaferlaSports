@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import FormStatusMessage from '@/components/FormStatusMessage';
 
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -77,14 +78,14 @@ export default function CoachingEnquiryForm() {
   return (
     <div>
       {status === 'success' && (
-        <div className="mb-6 rounded-lg border border-green-500/50 bg-green-900/20 px-6 py-4 text-green-400">
+        <FormStatusMessage type="success">
           Thanks! Your coaching enquiry has been sent — we&apos;ll be in touch shortly.
-        </div>
+        </FormStatusMessage>
       )}
       {status === 'error' && (
-        <div className="mb-6 rounded-lg border border-red-500/50 bg-red-900/20 px-6 py-4 text-red-400">
+        <FormStatusMessage type="error">
           Something went wrong. Please try again or email us directly.
-        </div>
+        </FormStatusMessage>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

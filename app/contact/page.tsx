@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import FormStatusMessage from '@/components/FormStatusMessage';
 
 const contactFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -107,15 +108,15 @@ export default function ContactPage() {
               <h2 className="heading-3 mb-8 text-text-primary">Send Us a Message</h2>
               
               {submitStatus === 'success' && (
-                <div className="bg-green-900/20 border border-green-500/50 text-green-400 px-6 py-4 rounded-lg mb-6">
+                <FormStatusMessage type="success">
                   Thank you for your message! We’ll get back to you as soon as possible.
-                </div>
+                </FormStatusMessage>
               )}
 
               {submitStatus === 'error' && (
-                <div className="bg-red-900/20 border border-red-500/50 text-red-400 px-6 py-4 rounded-lg mb-6">
+                <FormStatusMessage type="error">
                   There was an error sending your message. Please try again or contact us directly via email.
-                </div>
+                </FormStatusMessage>
               )}
 
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

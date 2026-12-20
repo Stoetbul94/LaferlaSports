@@ -1,5 +1,3 @@
-import nodemailer from 'nodemailer';
-
 export interface QuoteItemPayload {
   /** Empty for ranges Capapie publishes without item codes (e.g. Trap & Skeet). */
   product_code?: string;
@@ -34,33 +32,60 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function requireMailConfig() {
-  const missing = ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'].filter((key) => !process.env[key]);
+interface OutgoingEmail {
+  subject: string;
+  text: string;
+  html: string;
+  /** Customer address, so the site owner can reply directly. */
+  replyTo: string;
+}
+
+function requireResendConfig() {
+  const missing = ['RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_TO'].filter((key) => !process.env[key]);
   if (missing.length > 0) {
     throw new Error(`Email is not configured. Missing: ${missing.join(', ')}`);
   }
 }
 
-const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
-const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
+/**
+ * Sends an email to the site owner (EMAIL_TO) through the Resend REST API.
+ * Throws when Resend does not accept it. Never logs the API key.
+ */
+async function sendToOwner({ subject, text, html, replyTo }: OutgoingEmail) {
+  requireResendConfig();
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: smtpPort,
-  secure: smtpSecure,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM,
+      to: [process.env.EMAIL_TO],
+      subject: subject.replace(/\s+/g, ' ').trim(),
+      text,
+      html,
+      reply_to: replyTo,
+    }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { id?: string; message?: string; name?: string }
+    | null;
+
+  if (!response.ok || !payload?.id) {
+    const reason = payload?.message || payload?.name || `HTTP ${response.status}`;
+    throw new Error(`Resend rejected the email: ${reason}`);
+  }
+
+  return { success: true, messageId: payload.id };
+}
 
 /**
  * Sends a quote request notification email to the site owner.
  */
 export async function sendQuoteRequestEmail(quote: QuoteRequestPayload) {
-  requireMailConfig();
-  const orderEmail = process.env.ORDER_EMAIL || 'info@laferlasports.com';
-
   const itemsHtml = quote.items
     .map((item) => {
       const name = escapeHtml(item.name);
@@ -167,38 +192,18 @@ Reply to this customer with pricing and availability.
 
 Generated at ${new Date().toLocaleString('en-ZA')}`;
 
-  try {
-    const info = await transporter.sendMail({
-      from: `"Laferla Sports" <${process.env.SMTP_USER}>`,
-      to: orderEmail,
-      subject: `New Quote Request from ${quote.customerName}`,
-      text: emailText,
-      html: emailHtml,
-      replyTo: quote.email,
-    });
-    return { success: true, messageId: info.messageId };
-  } catch (error) {
-    console.error('Error sending email:', error);
-    throw new Error('Failed to send quote request email');
-  }
-}
-
-function requireResendConfig() {
-  const missing = ['RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_TO'].filter((key) => !process.env[key]);
-  if (missing.length > 0) {
-    throw new Error(`Email is not configured. Missing: ${missing.join(', ')}`);
-  }
+  return sendToOwner({
+    subject: `New Quote Request from ${quote.customerName}`,
+    text: emailText,
+    html: emailHtml,
+    replyTo: quote.email,
+  });
 }
 
 /**
- * Sends a contact form message via the Resend REST API.
- * Quote requests still use SMTP (sendQuoteRequestEmail).
+ * Sends a contact or coaching form message to the site owner.
  */
 export async function sendContactEmail(contact: ContactMessagePayload) {
-  requireResendConfig();
-  const from = process.env.EMAIL_FROM as string;
-  const to = process.env.EMAIL_TO as string;
-
   const emailHtml = `
 <!DOCTYPE html>
 <html>
@@ -234,41 +239,10 @@ ${contact.message}
 
 Generated at ${new Date().toLocaleString('en-ZA')}`;
 
-  const apiKey = process.env.RESEND_API_KEY as string;
-
-  try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        subject: `Contact: ${contact.subject} — ${contact.name}`,
-        text: emailText,
-        html: emailHtml,
-        reply_to: contact.email,
-      }),
-    });
-
-    const payload = (await response.json().catch(() => null)) as
-      | { id?: string; message?: string; name?: string }
-      | null;
-
-    if (!response.ok || !payload?.id) {
-      const reason = payload?.message || payload?.name || `HTTP ${response.status}`;
-      console.error('Resend rejected the contact email:', reason);
-      throw new Error('Failed to send contact message');
-    }
-
-    return { success: true, messageId: payload.id };
-  } catch (error) {
-    if (error instanceof Error && error.message === 'Failed to send contact message') {
-      throw error;
-    }
-    console.error('Error sending contact email:', error instanceof Error ? error.message : 'unknown');
-    throw new Error('Failed to send contact message');
-  }
+  return sendToOwner({
+    subject: `Contact: ${contact.subject} — ${contact.name}`,
+    text: emailText,
+    html: emailHtml,
+    replyTo: contact.email,
+  });
 }

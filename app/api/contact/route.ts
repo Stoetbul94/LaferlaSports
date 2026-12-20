@@ -1,18 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendContactEmail, ContactMessagePayload } from '@/lib/email';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function readField(value: unknown, label: string, min: number, max: number): string | NextResponse {
-  const text = typeof value === 'string' ? value.trim() : '';
-  if (text.length < min) {
-    return NextResponse.json({ error: `${label} is too short` }, { status: 400 });
-  }
-  if (text.length > max) {
-    return NextResponse.json({ error: `${label} is too long` }, { status: 400 });
-  }
-  return text;
-}
+import { FormValidationError, readEmail, readText } from '@/lib/form-validation';
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,19 +10,12 @@ export async function POST(request: NextRequest) {
     }
 
     const record = body as Record<string, unknown>;
-    const name = readField(record.name, 'Name', 2, 200);
-    if (name instanceof NextResponse) return name;
-    const email = readField(record.email, 'Email', 3, 320);
-    if (email instanceof NextResponse) return email;
-    if (!EMAIL_PATTERN.test(email)) {
-      return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
-    }
-    const subject = readField(record.subject, 'Subject', 5, 200);
-    if (subject instanceof NextResponse) return subject;
-    const message = readField(record.message, 'Message', 10, 5000);
-    if (message instanceof NextResponse) return message;
-
-    const contact: ContactMessagePayload = { name, email, subject, message };
+    const contact: ContactMessagePayload = {
+      name: readText(record.name, 'Name', 2, 200),
+      email: readEmail(record.email),
+      subject: readText(record.subject, 'Subject', 5, 200),
+      message: readText(record.message, 'Message', 10, 5000),
+    };
 
     try {
       await sendContactEmail(contact);
@@ -51,6 +32,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: 'Message sent successfully.' }, { status: 200 });
   } catch (error) {
+    if (error instanceof FormValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error processing contact message:', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json(
       { error: 'An error occurred sending your message. Please try again.' },
